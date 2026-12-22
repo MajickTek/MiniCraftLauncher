@@ -32,3 +32,8 @@ Although if you want to know how the implementation of the UI itself was thought
 Downloading library used is https://github.com/MajickTek/file-downloader, an updated fork of some 10-year old code that still works.
 
 Fabric support is built on the minicraft-compatible ecosystem developed by PseudoDistant [here](https://github.com/MiniFabric)
+
+## License
+MIT.
+> Notice: in [Commit 6197e48](https://github.com/MajickTek/MiniCraftLauncher/commit/6197e48887a1adefe2022843587712f8991c89d5), the license changed from GPLv3 to MIT.
+  This change does not apply retroactively, meaning that previous versions of the code are still licensed under the GPL and new versions will always be MIT.
