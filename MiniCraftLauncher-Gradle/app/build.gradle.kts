@@ -13,6 +13,11 @@ plugins {
 repositories {
     // Use Maven Central for resolving dependencies.
     mavenCentral()
+
+    maven {
+        name = "FabricMC"
+        url = uri("https://maven.fabricmc.net/")
+    }
 }
 
 dependencies {
@@ -21,8 +26,9 @@ dependencies {
 
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
-    // This dependency is used by the application.
-    implementation(libs.guava)
+    implementation("com.googlecode.json-simple:json-simple:1.1.1")
+    implementation("net.lingala.zip4j:zip4j:2.10.0")
+    implementation("de.skuzzle:semantic-version:2.1.0")
 }
 
 // Apply a specific Java toolchain to ease working on different environments.
