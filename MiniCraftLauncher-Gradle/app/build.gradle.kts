@@ -26,6 +26,8 @@ dependencies {
 
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
+    implementation(files("libs/filedownloader.jar"))
+    implementation(files("libs/Updater.jar"))
     implementation("com.googlecode.json-simple:json-simple:1.1.1")
     implementation("net.lingala.zip4j:zip4j:2.10.0")
     implementation("de.skuzzle:semantic-version:2.1.0")
@@ -40,7 +42,7 @@ java {
 
 application {
     // Define the main class for the application.
-    mainClass = "com.mt.minilauncher.App"
+    mainClass = "com.mt.minilauncher.LauncherWindow"
 }
 
 tasks.named<Test>("test") {
