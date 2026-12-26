@@ -42,6 +42,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -201,12 +202,13 @@ public class LauncherWindow {
 		wikiMenuItem.addActionListener(new ActionListener() {
 			public void actionPerformed(ActionEvent e) {
 				if(Desktop.isDesktopSupported()) {
-					try {
-						Desktop.getDesktop().browse(new URL("https://github.com/MajickTek/MiniCraftLauncher/wiki").toURI());
-					} catch (IOException | URISyntaxException e1) {
-						// TODO Auto-generated catch block
-						e1.printStackTrace();
-					}
+					
+						try {
+							Desktop.getDesktop().browse(URI.create("https://github.com/MajickTek/MiniCraftLauncher/wiki"));
+						} catch (IOException ex) {
+							ex.printStackTrace();
+						}
+					
 				}
 			}
 		});
