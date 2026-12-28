@@ -31,6 +31,7 @@ dependencies {
     implementation("com.googlecode.json-simple:json-simple:1.1.1")
     implementation("net.lingala.zip4j:zip4j:2.10.0")
     implementation("de.skuzzle:semantic-version:2.1.0")
+    implementation("org.mini2Dx:minibus:1.8.1")
 }
 
 // Apply a specific Java toolchain to ease working on different environments.

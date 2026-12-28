@@ -1,19 +1,27 @@
 package com.mt.minilauncher.grid;
 
+import java.beans.PropertyChangeListener;
+import java.beans.PropertyChangeSupport;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Consumer;
-
 import javax.swing.JList;
 
 public class SelectionSyncManager {
     private final List<JList<InstanceItem>> groupLists = new ArrayList<>();
     private InstanceItem currentSelection = null;
-    private Consumer<InstanceItem> onSelectionChanged;
+    
+    private final PropertyChangeSupport support;
 
-    public void setOnSelectionChanged(Consumer<InstanceItem> listener) {
-        this.onSelectionChanged = listener;
+    public SelectionSyncManager() {
+        this.support = new PropertyChangeSupport(this);
+    }
+
+    public void addPropertyChangeListener(String propertyName, PropertyChangeListener listener) {
+        support.addPropertyChangeListener(propertyName, listener);
+    }
+    public void removePropertyChangeListener(String propertyName, PropertyChangeListener listener) {
+        support.removePropertyChangeListener(propertyName, listener);
     }
 
     public void registerList(JList<InstanceItem> list) {
@@ -21,6 +29,7 @@ public class SelectionSyncManager {
         list.addListSelectionListener(e -> {
             if(e.getValueIsAdjusting() || list.isSelectionEmpty()) return;
 
+            InstanceItem oldSelection = currentSelection;
             currentSelection = list.getSelectedValue();
 
             groupLists.forEach(otherList -> {
@@ -28,19 +37,16 @@ public class SelectionSyncManager {
                     otherList.clearSelection();
                 }
 
-                if(onSelectionChanged != null) {
-                    onSelectionChanged.accept(currentSelection);
-                }
+                support.firePropertyChange(new SelectionChangeEvent(this, "selectionChanged", oldSelection, currentSelection));
             });
         });
     }
 
     public void clearAllSelections() {
+        InstanceItem oldSelection = currentSelection;
         currentSelection = null;
         groupLists.forEach(JList::clearSelection);
-        if(onSelectionChanged != null) {
-            onSelectionChanged.accept(null);
-        }
+        support.firePropertyChange(new SelectionChangeEvent(this, "selectionChanged", oldSelection, currentSelection));
     }
 
     public InstanceItem getCurrentSelection() {
