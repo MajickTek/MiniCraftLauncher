@@ -1,9 +1,14 @@
 package com.mt.minilauncher.util;
 
 import java.awt.Desktop;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
@@ -77,4 +82,27 @@ public class Util {
 		}
 	}
 	
+	public static <T> Stream<T> stream(Iterable<T> iterable) {
+		return StreamSupport.stream(iterable.spliterator(), false);
+	}
+
+	public static <T> Predicate<T> uncheckedPredicate(CheckedPredicate<T> checked) {
+		return t -> {
+			try {
+				return checked.test(t);
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+		};
+	}
+
+	public static <T> Supplier<T> uncheckedSupplier(CheckedSupplier<T> checked) {
+		return () -> {
+			try {
+				return checked.get();
+			} catch (IOException e) {
+				throw new UncheckedIOException(e);
+			}
+		};
+	}
 }

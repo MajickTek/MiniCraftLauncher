@@ -4,10 +4,13 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.Toolkit;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -27,7 +30,6 @@ import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
-import com.mt.mclupdater.util.GithubReleaseParser;
 import com.mt.minilauncher.Initializer;
 import com.mt.minilauncher.LauncherWindow;
 import com.mt.minilauncher.objects.ChannelObject;
@@ -35,13 +37,16 @@ import com.mt.minilauncher.objects.VersionObject;
 import com.mt.minilauncher.util.Util;
 import com.mt.minilauncher.util.XMLConverter;
 
-import io.quicktype.Asset;
-import io.quicktype.GithubAPI;
-
 import javax.swing.JScrollPane;
 import javax.swing.JList;
 import java.awt.event.ActionListener;
 import java.awt.event.ActionEvent;
+
+import com.jcabi.github.Coordinates;
+import com.jcabi.github.GitHub;
+import com.jcabi.github.Release;
+import com.jcabi.github.Repo;
+import com.jcabi.github.RtGitHub;
 
 public class ChannelSelector extends JDialog {
 
@@ -114,69 +119,78 @@ public class ChannelSelector extends JDialog {
 		}
 		okButton.addActionListener(l -> {
 			try {
-				if(this.getList().getSelectedValue().isLive()) {
+				if (this.getList().getSelectedValue().isLive()) {
 					DefaultMutableTreeNode root = new DefaultMutableTreeNode("MiniCraft+");
 					DefaultTreeModel dtm = new DefaultTreeModel(root);
 					DefaultMutableTreeNode releaseNode = new DefaultMutableTreeNode("Releases");
 					DefaultMutableTreeNode preReleaseNode = new DefaultMutableTreeNode("Pre-Releases");
 
-					GithubAPI[] releaseTree = GithubReleaseParser.parseReleases(this.getList().getSelectedValue().liveUsername, this.getList().getSelectedValue().liveRepoName, 1);
-					ArrayList<GithubAPI> releases = new ArrayList<>(Arrays.asList(releaseTree));
-					
-					
-					releases.stream().filter(r -> (r.getPrerelease() == false)).forEach(release -> {
-						VersionObject vo = new VersionObject();
-						vo.canEdit = false;
-						vo.description = release.getBody();
-						vo.version = release.getTagName();
-						
-						ArrayList<Asset> assets = new ArrayList<>(Arrays.asList(release.getAssets()));
-						assets.stream().filter(a -> (a.getName().contains(".jar"))).forEach(asset -> {
-							vo.url = asset.getBrowserDownloadURL();
-						});
-						assets.stream().filter(a -> (a.getName().equalsIgnoreCase("changelog.txt"))).forEach(asset -> {
-							vo.changelogURL = asset.getBrowserDownloadURL();
-						});
-						
-						DefaultMutableTreeNode tmpNode = new DefaultMutableTreeNode();
-						tmpNode.setUserObject(vo);
-						releaseNode.add(tmpNode);
-					});
-					
-					releases.stream().filter(r -> (r.getPrerelease() == true)).forEach(release -> {
-						VersionObject vo = new VersionObject();
-						vo.canEdit = false;
-						vo.description = release.getBody();
-						vo.version = release.getTagName();
+					GitHub github = new RtGitHub();
+					Repo repo = github.repos()
+							.get(new Coordinates.Simple(this.getList().getSelectedValue().liveUsername,
+									this.getList().getSelectedValue().liveRepoName));
 
-						ArrayList<Asset> assets = new ArrayList<>(Arrays.asList(release.getAssets()));
-						assets.stream().filter(a -> (a.getName().contains(".jar"))).forEach(asset -> {
-							vo.url = asset.getBrowserDownloadURL();
+					try {
+						Map<Boolean, List<Release>> releaseMap = Util.stream(repo.releases().iterate())
+								.collect(Collectors.partitioningBy(Util.uncheckedPredicate(r -> r.json().getBoolean("prerelease"))));
+
+						releaseMap.get(false).forEach(r -> {
+							Release.Smart smart = new Release.Smart(r);
+							VersionObject vo = new VersionObject();
+							vo.canEdit = false;
+							vo.description = Util.uncheckedSupplier(smart::body).get();
+							vo.version = Util.uncheckedSupplier(smart::tag).get();
+							
+							Util.stream(smart.assets().iterate()).filter(Util.uncheckedPredicate(a -> a.json().getString("name").contains(".jar"))).findFirst().ifPresent(ra -> {
+								vo.url = Util.uncheckedSupplier(() -> ra.json().getString("browser_download_url")).get();
+							});
+							Util.stream(smart.assets().iterate()).filter(Util.uncheckedPredicate(a -> a.json().getString("name").equalsIgnoreCase("changelog.txt"))).findFirst().ifPresent(ra -> {
+								vo.changelogURL = Util.uncheckedSupplier(() -> ra.json().getString("browser_download_url")).get();
+							});
+
+							DefaultMutableTreeNode tmpNode = new DefaultMutableTreeNode();
+							tmpNode.setUserObject(vo);
+							releaseNode.add(tmpNode);
 						});
-						assets.stream().filter(a -> (a.getName().toLowerCase().contains("changelog"))).forEach(asset -> {
-							vo.changelogURL = asset.getBrowserDownloadURL();
+						releaseMap.get(true).forEach(r -> {
+							VersionObject vo = new VersionObject();
+							vo.canEdit = false;
+							vo.description = Util.uncheckedSupplier(() -> r.json().getString("body")).get();
+							vo.version = Util.uncheckedSupplier(() -> r.json().getString("tag_name")).get();
+
+							Util.stream(r.assets().iterate()).filter(Util.uncheckedPredicate(a -> a.json().getString("name").contains(".jar"))).findFirst().ifPresent(ra -> {
+								vo.url = Util.uncheckedSupplier(() -> ra.json().getString("browser_download_url")).get();
+							});
+							Util.stream(r.assets().iterate()).filter(Util.uncheckedPredicate(a -> a.json().getString("name").equalsIgnoreCase("changelog.txt"))).findFirst().ifPresent(ra -> {
+								vo.changelogURL = Util.uncheckedSupplier(() -> ra.json().getString("browser_download_url")).get();
+							});
+
+							DefaultMutableTreeNode tmpNode = new DefaultMutableTreeNode();
+							tmpNode.setUserObject(vo);
+							preReleaseNode.add(tmpNode);
 						});
-						
-						DefaultMutableTreeNode tmpNode = new DefaultMutableTreeNode();
-						tmpNode.setUserObject(vo);
-						preReleaseNode.add(tmpNode);
-					});
+					} catch (UncheckedIOException e) {
+						//TODO better error handling?
+						e.getCause().printStackTrace();
+					}
+
+					
 					root.add(releaseNode);
 					root.add(preReleaseNode);
-					
-					
+
 					LauncherWindow.instance.getTree().setModel(dtm);
 					LauncherWindow.instance.getTree().updateUI();
 					LauncherWindow.instance.updateUI();
 				} else {
-					Path filePath = Paths.get(Initializer.indexPath.toString(), this.getList().getSelectedValue().target);
+					Path filePath = Paths.get(Initializer.indexPath.toString(),
+							this.getList().getSelectedValue().target);
 					Util.downloadUsingNIO(this.getList().getSelectedValue().channelFile, filePath.toString());
 					DefaultTreeModel dtm = new DefaultTreeModel(XMLConverter.fromXML(filePath.toString()));
 					LauncherWindow.instance.getTree().setModel(dtm);
 					LauncherWindow.instance.getTree().updateUI();
 					LauncherWindow.instance.updateUI();
 				}
-				
+
 			} catch (IOException | ParserConfigurationException | SAXException e1) {
 				e1.printStackTrace();
 			}
@@ -185,68 +199,15 @@ public class ChannelSelector extends JDialog {
 		cancelButton.addActionListener(l -> {
 			this.dispose();
 		});
-		init();
-	}
-
-	private void init() {
-		try {
-			Util.downloadUsingNIO("https://github.com/MajickTek/MiniCraftLauncherIndex/raw/main/index.xml",
-					Paths.get(Initializer.indexPath.toString(), "index.xml").toString());
-			buildList();
-		} catch (IOException | ParserConfigurationException | SAXException e) {
-			// TODO Auto-generated catch block
-			e.printStackTrace();
-		}
-
-	}
-
-	private void buildList() throws ParserConfigurationException, SAXException, IOException {
-		Path indexPath = Paths.get(Initializer.indexPath.toString(), "index.xml");
-		DefaultListModel<ChannelObject> model = new DefaultListModel<>();
-
-		DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-
-		dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-		DocumentBuilder db = dbf.newDocumentBuilder();
-		Document doc = db.parse(indexPath.toFile());
-
-		doc.getDocumentElement().normalize();
-		ArrayList<ChannelObject> tempList = new ArrayList<>();
-
-		NodeList indexList = doc.getElementsByTagName("index");
-		for (int i = 0; i < indexList.getLength(); i++) {
-			Node indexNode = indexList.item(i);
-			if (indexNode.getNodeType() == Node.ELEMENT_NODE) {
-				Element indexElement = (Element) indexNode;
-				String indexName = indexElement.getAttribute("name");
-				NodeList urlList = indexElement.getElementsByTagName("url");
-				Node urlNode = urlList.item(0);
-				if (urlNode.getNodeType() == Node.ELEMENT_NODE) {
-					Element urlElement = (Element) urlNode;
-					String target = urlElement.getAttribute("target");
-					String url = (urlElement.getTextContent().startsWith("http://")
-							|| urlElement.getTextContent().startsWith("https://")) ? urlElement.getTextContent() : "";
-					ChannelObject co = new ChannelObject();
-					co.channelFile = url;
-					co.channelName = indexName;
-					co.target = target;
-					tempList.add(co);
-				}
-			}
-		}
-
-		ChannelObject[] objects = new ChannelObject[tempList.size()];
-		objects = tempList.toArray(objects);
-
-		for (int i = 0; i < objects.length; i++) {
-			model.add(i, objects[i]);
-		}
+		List<ChannelObject> channels = new ArrayList<>();
 		ChannelObject liveObject = new ChannelObject();
 		liveObject.setLive(true);
 		liveObject.setChannelName("MinicraftPlus");
 		liveObject.setLiveUsername("MinicraftPlus");
 		liveObject.setLiveRepoName("minicraft-plus-revived");
-		model.add(0, liveObject);// Pushed to the beginning of the list
+		channels.add(liveObject);
+		DefaultListModel<ChannelObject> model = new DefaultListModel<>();
+		model.addAll(channels);
 		list.setModel(model);
 		list.updateUI();
 	}
