@@ -19,15 +19,8 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
-import javax.xml.XMLConstants;
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
 import org.xml.sax.SAXException;
 
 import com.mt.minilauncher.Initializer;
@@ -118,17 +111,23 @@ public class ChannelSelector extends JDialog {
 			}
 		}
 		okButton.addActionListener(l -> {
+			ChannelObject selected = this.getList().getSelectedValue();
+			if (selected == null) {
+				return;
+			}
 			try {
-				if (this.getList().getSelectedValue().isLive()) {
+				if (selected.isLive()) {
 					DefaultMutableTreeNode root = new DefaultMutableTreeNode("MiniCraft+");
 					DefaultTreeModel dtm = new DefaultTreeModel(root);
 					DefaultMutableTreeNode releaseNode = new DefaultMutableTreeNode("Releases");
 					DefaultMutableTreeNode preReleaseNode = new DefaultMutableTreeNode("Pre-Releases");
+					root.add(releaseNode);
+					root.add(preReleaseNode);
 
 					GitHub github = new RtGitHub();
 					Repo repo = github.repos()
-							.get(new Coordinates.Simple(this.getList().getSelectedValue().liveUsername,
-									this.getList().getSelectedValue().liveRepoName));
+							.get(new Coordinates.Simple(									selected.liveUsername,
+									selected.liveRepoName));
 
 					try {
 						Map<Boolean, List<Release>> releaseMap = Util.stream(repo.releases().iterate())
@@ -153,10 +152,11 @@ public class ChannelSelector extends JDialog {
 							releaseNode.add(tmpNode);
 						});
 						releaseMap.get(true).forEach(r -> {
+							Release.Smart smart = new Release.Smart(r);
 							VersionObject vo = new VersionObject();
 							vo.canEdit = false;
-							vo.description = Util.uncheckedSupplier(() -> r.json().getString("body")).get();
-							vo.version = Util.uncheckedSupplier(() -> r.json().getString("tag_name")).get();
+							vo.description = Util.uncheckedSupplier(smart::body).get();
+							vo.version = Util.uncheckedSupplier(smart::tag).get();
 
 							Util.stream(r.assets().iterate()).filter(Util.uncheckedPredicate(a -> a.json().getString("name").contains(".jar"))).findFirst().ifPresent(ra -> {
 								vo.url = Util.uncheckedSupplier(() -> ra.json().getString("browser_download_url")).get();
@@ -172,26 +172,26 @@ public class ChannelSelector extends JDialog {
 					} catch (UncheckedIOException e) {
 						//TODO better error handling?
 						e.getCause().printStackTrace();
+					} catch (AssertionError | RuntimeException e) {
+						// jcabi-github throws AssertionError on non-200 HTTP responses (for example a 403 rate limit)
+						// and JSON getters throw RuntimeException on unexpected/missing values
+						e.printStackTrace();
 					}
-
-					
-					root.add(releaseNode);
-					root.add(preReleaseNode);
 
 					LauncherWindow.instance.getTree().setModel(dtm);
 					LauncherWindow.instance.getTree().updateUI();
 					LauncherWindow.instance.updateUI();
 				} else {
 					Path filePath = Paths.get(Initializer.indexPath.toString(),
-							this.getList().getSelectedValue().target);
-					Util.downloadUsingNIO(this.getList().getSelectedValue().channelFile, filePath.toString());
+							selected.target);
+					Util.downloadUsingNIO(selected.channelFile, filePath.toString());
 					DefaultTreeModel dtm = new DefaultTreeModel(XMLConverter.fromXML(filePath.toString()));
 					LauncherWindow.instance.getTree().setModel(dtm);
 					LauncherWindow.instance.getTree().updateUI();
 					LauncherWindow.instance.updateUI();
 				}
 
-			} catch (IOException | ParserConfigurationException | SAXException e1) {
+			} catch (IOException | ParserConfigurationException | SAXException | AssertionError | RuntimeException e1) {
 				e1.printStackTrace();
 			}
 			this.dispose();
@@ -209,6 +209,7 @@ public class ChannelSelector extends JDialog {
 		DefaultListModel<ChannelObject> model = new DefaultListModel<>();
 		model.addAll(channels);
 		list.setModel(model);
+		list.setSelectedIndex(0);
 		list.updateUI();
 	}
 

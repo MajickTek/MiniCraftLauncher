@@ -27,10 +27,17 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     implementation(files("libs/filedownloader.jar"))
-    implementation("com.googlecode.json-simple:json-simple:1.1.1")
+    implementation("com.googlecode.json-simple:json-simple:1.1.1") {
+        // json-simple declares junit (and an old hamcrest-core) as a compile dependency.
+        // It is only used by json-simple's tests and breaks hamcrest 3.0 at runtime.
+        exclude(group = "junit")
+    }
     implementation("net.lingala.zip4j:zip4j:2.10.0")
     implementation("de.skuzzle:semantic-version:2.1.0")
     implementation("com.jcabi:jcabi-github:1.11.1")
+    implementation("org.apache.httpcomponents:httpclient:4.5.14")
+    implementation("org.glassfish.jersey.core:jersey-client:3.1.10")
+    implementation("org.eclipse.parsson:parsson:1.1.7")
 }
 
 // Apply a specific Java toolchain to ease working on different environments.
