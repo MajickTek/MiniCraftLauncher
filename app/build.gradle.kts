@@ -38,6 +38,8 @@ dependencies {
     implementation("org.apache.httpcomponents:httpclient:4.5.14")
     implementation("org.glassfish.jersey.core:jersey-client:3.1.10")
     implementation("org.eclipse.parsson:parsson:1.1.7")
+    // jcabi-http calls jackson-databind's ClassUtil through reflection, but declares it as optional/provided.
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.18.2")
 }
 
 // Apply a specific Java toolchain to ease working on different environments.
